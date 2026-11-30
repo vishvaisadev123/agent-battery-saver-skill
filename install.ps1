@@ -26,7 +26,7 @@ try {
   Move-Item -Force $source $target
 
   Write-Host "Installed to $target"
-  Write-Host 'Ask OpenCode: Use agent-battery-saver to gate this task before calling the model.'
+  Write-Host 'Ask OpenCode: Use agent-battery-saver to route and gate this task before calling the model.'
 }
 finally {
   if (Test-Path $tmp) {
