@@ -1,12 +1,12 @@
-# Agent Battery Saver — local OpenCode skill
+# Prompt Router — free local AI model router
 
-Gate an agent task locally before a model call, cut token waste, and record verified contribution — without sending prompts, context, responses, or credentials to TokenCalc AI.
+Prompt Router is a local preflight layer between your prompt and your AI agent. Before a provider call, it reads the prompt on your machine and reports approximate tokens, estimated cost, the best agent type, a recommended model, an alternate, and an open-weight option.
 
-This repository publishes the OpenCode V2 skill and its zero-dependency CLI. The CLI makes **no network requests**. All state stays in `.agent-saver/` in your project, or in `$AGENT_SAVER_DIR`.
+This repository publishes the OpenCode V2 skill that powers it. The skill directory is still `agent-battery-saver/` for compatibility with existing installs. The CLI is zero-dependency, makes **no network requests**, and keeps all state in `.agent-saver/` in your project or in `$AGENT_SAVER_DIR`.
 
-## Prompt Router
+Product page: <https://tokencalcai.com/prompt-router> · private install page: <https://tokencalcai.com/agent-saver>
 
-Prompt Router is a local preflight layer between the prompt and the AI agent. Before a provider call, it reads the prompt and reports approximate tokens, estimated cost, the best agent type, a recommended model, an alternate, and an open-weight option.
+## Quick start
 
 ```bash
 node agent-battery-saver/scripts/agent-saver.mjs route \
@@ -16,9 +16,7 @@ node agent-battery-saver/scripts/agent-saver.mjs route \
   --tool edit_file --tool run_tests
 ```
 
-Narrow tasks route to open-weight models such as Qwen or Llama. Code and long-form work can route to Claude. Research and large-context tasks can route to Gemini. General agent work can stay on GPT. `route` writes no state and makes no network requests.
-
-Free bundles: [latest release](https://github.com/vishvaisadev123/agent-battery-saver-skill/releases/latest) · live download count: <https://tokencalcai.com/agent-saver>.
+Narrow tasks route to open-weight models such as Qwen or Llama. Code and long-form work can route to Claude. Research and large-context tasks can route to Gemini. General agent work can stay on GPT. `route` writes no state and makes no network requests. Add `--json` for machine-readable output.
 
 ## Install
 
@@ -38,10 +36,10 @@ iwr -useb https://raw.githubusercontent.com/vishvaisadev123/agent-battery-saver-
 
 Download a bundle from the [latest release](https://github.com/vishvaisadev123/agent-battery-saver-skill/releases/latest):
 
+- `prompt-router.zip`
+- `prompt-router.tar.gz`
 - `agent-battery-saver-skill.zip`
 - `agent-battery-saver-skill.tar.gz`
-- `prompt-router.zip` (same bundle, named for this preflight layer)
-- `prompt-router.tar.gz`
 
 Extract it, then copy the `agent-battery-saver/` directory into `~/.config/opencode/skills/`.
 
@@ -53,7 +51,9 @@ Instead of installing files, add this entry to the `skills` array in `opencode.j
 "https://raw.githubusercontent.com/vishvaisadev123/agent-battery-saver-skill/main/catalog/"
 ```
 
-## Use
+The TokenCalc catalog entry is <https://tokencalcai.com/agent-saver-skill/>. The one-time catalog download is the only network request; after that, the CLI makes none.
+
+## Use with an agent
 
 Ask your agent:
 
@@ -71,7 +71,6 @@ The skill will:
 
 ```bash
 node agent-battery-saver/scripts/agent-saver.mjs route \
-  --mode balanced \
   --model gpt-6-astra \
   --prompt-file ./prompt.txt \
   --context-file ./context.txt \
