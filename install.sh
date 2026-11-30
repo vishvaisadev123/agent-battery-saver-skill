@@ -23,4 +23,4 @@ rm -rf "$DEST/agent-battery-saver"
 mv "$TMP/agent-battery-saver" "$DEST/agent-battery-saver"
 
 printf 'Installed to %s/agent-battery-saver\n' "$DEST"
-printf 'Ask OpenCode: Use agent-battery-saver to gate this task before calling the model.\n'
+printf 'Ask OpenCode: Use agent-battery-saver to route and gate this task before calling the model.\n'
