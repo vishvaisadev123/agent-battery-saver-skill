@@ -2,7 +2,7 @@
 
 Prompt Router is a local preflight layer between your prompt and your AI agent. Before a provider call, it reads the prompt on your machine and reports approximate tokens, estimated cost, the best agent type, a recommended model, an alternate, and an open-weight option.
 
-This repository publishes the OpenCode V2 skill that powers it. The skill directory is still `agent-battery-saver/` for compatibility with existing installs. The CLI is zero-dependency, makes **no network requests**, and keeps all state in `.agent-saver/` in your project or in `$AGENT_SAVER_DIR`.
+This repository publishes the local skill that powers it. It works with any AI agent that can run a command — Claude Code, Cursor, Codex, Gemini CLI, OpenCode, or a custom agent. The skill directory is still `agent-battery-saver/` for compatibility with existing installs. The CLI is zero-dependency, makes **no network requests**, and keeps all state in `.agent-saver/` in your project or in `$AGENT_SAVER_DIR`.
 
 Product page: <https://tokencalcai.com/prompt-router> · private install page: <https://tokencalcai.com/agent-saver>
 
@@ -32,6 +32,8 @@ curl -fsSL https://raw.githubusercontent.com/vishvaisadev123/agent-battery-saver
 iwr -useb https://raw.githubusercontent.com/vishvaisadev123/agent-battery-saver-skill/main/install.ps1 | iex
 ```
 
+Both installers accept `PROMPT_ROUTER_SKILLS_DIR` to place `agent-battery-saver/` wherever your agent loads skills. `OPENCODE_SKILLS_DIR` is still honoured; the default is `~/.config/opencode/skills`. Nothing is sent to TokenCalc AI during install.
+
 ### Manual download
 
 Download a bundle from the [latest release](https://github.com/vishvaisadev123/agent-battery-saver-skill/releases/latest):
@@ -41,9 +43,9 @@ Download a bundle from the [latest release](https://github.com/vishvaisadev123/a
 - `agent-battery-saver-skill.zip`
 - `agent-battery-saver-skill.tar.gz`
 
-Extract it, then copy the `agent-battery-saver/` directory into `~/.config/opencode/skills/`.
+Extract it, then copy the `agent-battery-saver/` directory into the skills folder your agent loads (`~/.config/opencode/skills/` by default).
 
-### OpenCode catalog
+### Optional OpenCode catalog
 
 Instead of installing files, add this entry to the `skills` array in `opencode.json` / `opencode.jsonc`:
 
@@ -53,11 +55,15 @@ Instead of installing files, add this entry to the `skills` array in `opencode.j
 
 The TokenCalc catalog entry is <https://tokencalcai.com/agent-saver-skill/>. The one-time catalog download is the only network request; after that, the CLI makes none.
 
-## Use with an agent
+## Use with any agent
 
-Ask your agent:
+Paste this once into your agent's system prompt, `AGENTS.md`, or skills instructions:
 
-> Use `agent-battery-saver` to route and gate this task before calling the model.
+> Before a provider call, run `node <skill-dir>/scripts/agent-saver.mjs route --prompt-file ./prompt.txt --context-file ./context.txt --model <current-model> --json`. Report the token estimate and recommended route, use the `gate` output as the `forward` payload for the real call, then run `finish` with verified evidence. Never upload prompts, context, responses, or credentials; Prompt Router makes no network calls.
+
+Resolve `<skill-dir>` to the installed `agent-battery-saver/` directory. No API key, TokenCalc AI account, or hosted endpoint is required. For a short prompt, ask:
+
+> Use Prompt Router (agent-battery-saver) to route and gate this task before calling the model.
 
 The skill will:
 

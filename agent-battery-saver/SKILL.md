@@ -7,7 +7,7 @@ description: Preflight a prompt locally before an AI agent call. Estimate tokens
 
 Use this skill to route and gate agent work on the user's machine. Prompt Router reads the prompt before a provider call, estimates the work, and recommends where it should run. Everything is local. Do **not** call TokenCalc AI APIs, do not upload prompts or context, and do not send provider credentials to any service other than the provider the user already chose.
 
-The skill directory stays `agent-battery-saver/` for compatibility, but Prompt Router is the product name. Ask for it as `agent-battery-saver` in OpenCode.
+The skill directory stays `agent-battery-saver/` for compatibility, but Prompt Router is the product name. It works with any AI agent that can run a local command: load this file as a skill, add these instructions to the agent's system prompt or `AGENTS.md`, or call the CLI directly. No vendor-specific API or account is required.
 
 ## Hard rules
 
@@ -19,6 +19,14 @@ The skill directory stays `agent-battery-saver/` for compatibility, but Prompt R
 - If the gate says `block`, do not call the model unless the user explicitly approves with an override.
 - If the gate says `cache_hit`, tell the user a verified local run already exists and reuse their own saved result instead of paying for another model call.
 - TokenCalc AI does not proxy the provider. The caller sends the `forward` payload to whatever agent, model, or API the caller already uses.
+
+## Works with any agent
+
+Prompt Router is a local CLI, not an OpenCode-only feature. It works with Claude Code, Cursor, Codex, Gemini CLI, OpenCode, or any other agent that can execute a local command. Give the agent this instruction once:
+
+> Before a provider call, run `node <skill-dir>/scripts/agent-saver.mjs route --prompt-file ./prompt.txt --context-file ./context.txt --model <current-model> --json`. Report the token estimate and recommended route, use the `gate` output as the `forward` payload for the real call, then run `finish` with verified evidence. Never upload prompts, context, responses, or credentials; Prompt Router makes no network calls.
+
+Resolve `<skill-dir>` to the installed `agent-battery-saver/` directory. No API key, TokenCalc AI account, or hosted endpoint is involved.
 
 ## Workflow
 

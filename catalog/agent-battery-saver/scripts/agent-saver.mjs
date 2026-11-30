@@ -925,7 +925,7 @@ function commandRoute(args) {
 }
 
 function printHelp() {
-  process.stdout.write(`Prompt Router — local OpenCode skill CLI
+  process.stdout.write(`Prompt Router — local agent skill CLI
 
 Usage:
   agent-saver.mjs <command> [options]

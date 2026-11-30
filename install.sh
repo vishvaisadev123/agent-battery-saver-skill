@@ -4,7 +4,7 @@ set -eu
 REPO="vishvaisadev123/agent-battery-saver-skill"
 ASSET="agent-battery-saver-skill.tar.gz"
 URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
-DEST="${OPENCODE_SKILLS_DIR:-$HOME/.config/opencode/skills}"
+DEST="${PROMPT_ROUTER_SKILLS_DIR:-${OPENCODE_SKILLS_DIR:-$HOME/.config/opencode/skills}}"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -23,4 +23,4 @@ rm -rf "$DEST/agent-battery-saver"
 mv "$TMP/agent-battery-saver" "$DEST/agent-battery-saver"
 
 printf 'Installed to %s/agent-battery-saver\n' "$DEST"
-printf 'Ask OpenCode: Use agent-battery-saver to route and gate this task before calling the model.\n'
+printf 'Works with any AI agent. Paste this into your agent prompt: Use Prompt Router (agent-battery-saver) before any model call: run route, report the estimate, use the gate forward payload, then finish with verified evidence. Never upload prompts, context, responses, or credentials.\n'
