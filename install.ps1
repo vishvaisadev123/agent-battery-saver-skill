@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repo = 'vishvaisadev123/agent-battery-saver-skill'
 $asset = 'agent-battery-saver-skill.zip'
 $url = "https://github.com/$repo/releases/latest/download/$asset"
-$dest = Join-Path $env:USERPROFILE '.config\opencode\skills'
+$dest = if ($env:PROMPT_ROUTER_SKILLS_DIR) { $env:PROMPT_ROUTER_SKILLS_DIR } elseif ($env:OPENCODE_SKILLS_DIR) { $env:OPENCODE_SKILLS_DIR } else { Join-Path $env:USERPROFILE '.config\opencode\skills' }
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("agent-battery-saver-" + [guid]::NewGuid().ToString('N'))
 
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -26,7 +26,7 @@ try {
   Move-Item -Force $source $target
 
   Write-Host "Installed to $target"
-  Write-Host 'Ask OpenCode: Use agent-battery-saver to route and gate this task before calling the model.'
+  Write-Host 'Works with any AI agent. Paste this into your agent prompt: Use Prompt Router (agent-battery-saver) before any model call: run route, report the estimate, use the gate forward payload, then finish with verified evidence. Never upload prompts, context, responses, or credentials.'
 }
 finally {
   if (Test-Path $tmp) {

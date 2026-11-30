@@ -2,8 +2,12 @@
   "skills": [
     {
       "name": "agent-battery-saver",
-      "version": "3",
-      "files": ["SKILL.md", "scripts/agent-saver.mjs", "references/models.json"]
+      "version": "4",
+      "files": [
+        "SKILL.md",
+        "scripts/agent-saver.mjs",
+        "references/models.json"
+      ]
     }
   ]
 }
