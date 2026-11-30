@@ -8,7 +8,7 @@ $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("agent-battery-saver-" + [gu
 
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 try {
-  Write-Host 'Downloading Agent Battery Saver skill...'
+  Write-Host 'Downloading Prompt Router skill...'
   $archive = Join-Path $tmp $asset
   Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $archive
   Expand-Archive -Force -LiteralPath $archive -DestinationPath $tmp

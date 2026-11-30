@@ -9,7 +9,7 @@ DEST="${OPENCODE_SKILLS_DIR:-$HOME/.config/opencode/skills}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-printf 'Downloading Agent Battery Saver skill...\n'
+printf 'Downloading Prompt Router skill...\n'
 curl -fsSL "$URL" -o "$TMP/skill.tar.gz"
 tar -xzf "$TMP/skill.tar.gz" -C "$TMP"
 

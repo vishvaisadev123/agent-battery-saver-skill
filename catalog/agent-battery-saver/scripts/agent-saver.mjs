@@ -751,7 +751,7 @@ function commandReport(args) {
   }
 
   const lines = [
-    'LOCAL AGENT BATTERY SAVER REPORT',
+    'LOCAL PROMPT ROUTER REPORT',
     `Runs: ${report.totals.runs} (${report.totals.finished} finished, ${report.totals.gated} gated)`,
     `Estimated saved: ${usd(totalSaved)}`,
     `Actual spend: ${usd(totalSpend)}`,
@@ -925,7 +925,7 @@ function commandRoute(args) {
 }
 
 function printHelp() {
-  process.stdout.write(`Agent Battery Saver — local OpenCode skill CLI
+  process.stdout.write(`Prompt Router — local OpenCode skill CLI
 
 Usage:
   agent-saver.mjs <command> [options]

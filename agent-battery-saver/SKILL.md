@@ -1,11 +1,13 @@
 ---
-name: Agent Battery Saver (local)
-description: Gate an agent task locally before a model call, trim waste, return a forward payload, record the verified outcome, and print a savings report. Use before expensive, repeated, long-context, or tool-heavy agent work.
+name: Prompt Router (local)
+description: Preflight a prompt locally before an AI agent call. Estimate tokens and cost, classify the task, recommend an open-weight, Claude, Gemini, or GPT route, then gate the call and record the verified outcome.
 ---
 
-# Agent Battery Saver (local)
+# Prompt Router (local)
 
-Use this skill to spend fewer tokens and fewer tool calls on agent work. Everything runs on the user's machine. Do **not** call TokenCalc AI APIs, do not upload prompts or context, and do not send provider credentials to any service other than the provider the user already chose.
+Use this skill to route and gate agent work on the user's machine. Prompt Router reads the prompt before a provider call, estimates the work, and recommends where it should run. Everything is local. Do **not** call TokenCalc AI APIs, do not upload prompts or context, and do not send provider credentials to any service other than the provider the user already chose.
+
+The skill directory stays `agent-battery-saver/` for compatibility, but Prompt Router is the product name. Ask for it as `agent-battery-saver` in OpenCode.
 
 ## Hard rules
 
