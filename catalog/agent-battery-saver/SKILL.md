@@ -12,6 +12,7 @@ Use this skill to spend fewer tokens and fewer tool calls on agent work. Everyth
 - The CLI is `scripts/agent-saver.mjs` in this skill's base directory. Resolve it relative to that directory; never assume a global install.
 - Keep all state in `.agent-saver/` in the user's project root, or in `$AGENT_SAVER_DIR` if set.
 - Never write raw prompt text, retrieved context, provider responses, full conversation history, or credentials to `.agent-saver/`. The CLI stores only hashes, redacted summaries, token counts, costs, routing, tool names, and outcome evidence.
+- The `route` command is the preflight layer. Run it before `gate` and tell the user the estimated token count, the best agent, and the model choices. Do not call a provider before this step.
 - The `gate` command returns an optimized prompt in its JSON output so the caller can use it for the real provider call. That prompt is not written to disk.
 - If the gate says `block`, do not call the model unless the user explicitly approves with an override.
 - If the gate says `cache_hit`, tell the user a verified local run already exists and reuse their own saved result instead of paying for another model call.
@@ -19,7 +20,19 @@ Use this skill to spend fewer tokens and fewer tool calls on agent work. Everyth
 
 ## Workflow
 
-1. **Gate first.** Before any non-trivial model call, run:
+1. **Route first.** This is the layer between the prompt and the agent. Run:
+
+   ```bash
+   node <skill-dir>/scripts/agent-saver.mjs route \
+     --prompt-file ./prompt.txt \
+     --context-file ./context.txt \
+     --model gpt-6-astra \
+     --tool read_file --tool edit_file
+   ```
+
+   Tell the user the estimated tokens, which agent fits best, the recommended model, and the open-weight option. Ask before making an expensive model switch.
+
+2. **Gate next.** Before any non-trivial model call, run:
 
    ```bash
    node <skill-dir>/scripts/agent-saver.mjs gate \
@@ -35,9 +48,9 @@ Use this skill to spend fewer tokens and fewer tool calls on agent work. Everyth
 
    Use `--mode off` to observe only, `balanced` for normal savings, or `max` for aggressive caps and stop rules. Use `--approve` only when the user explicitly accepts a blocked estimate.
 
-2. **Send the `forward` payload yourself.** Use `forward.model`, `forward.prompt`, `forward.context`, `forward.system`, `forward.maxOutputTokens`, and `forward.stopRules` in the user's own agent stack. Never send raw data to TokenCalc AI.
+3. **Send the `forward` payload yourself.** Use `forward.model`, `forward.prompt`, `forward.context`, `forward.system`, `forward.maxOutputTokens`, and `forward.stopRules` in the user's own agent stack. Never send raw data to TokenCalc AI.
 
-3. **Finish with evidence.** After the agent call, record what actually happened:
+4. **Finish with evidence.** After the agent call, record what actually happened:
 
    ```bash
    node <skill-dir>/scripts/agent-saver.mjs finish \
@@ -52,7 +65,7 @@ Use this skill to spend fewer tokens and fewer tool calls on agent work. Everyth
      --json
    ```
 
-4. **Report.** Show the user a concise local report:
+5. **Report.** Show the user a concise local report:
 
    ```bash
    node <skill-dir>/scripts/agent-saver.mjs report --json
@@ -62,6 +75,7 @@ Use this skill to spend fewer tokens and fewer tool calls on agent work. Everyth
 
 ## Commands
 
+- `route` — local preflight layer: estimate tokens, name the best agent, and recommend Claude, Gemini, GPT, or an open-weight model for the task.
 - `gate` — estimate cost, remove duplicate/oversized context, cap output, optionally route simple work to a cheaper model, detect likely waste, and return a `forward` payload.
 - `finish` — record actual tokens, outcome, verification, tool use, files changed, tests, commits, retries, wasted tokens, and contribution score.
 - `report` — summarize local runs, savings, spend, waste, and scores.

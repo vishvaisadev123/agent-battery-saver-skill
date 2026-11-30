@@ -23,6 +23,62 @@ const SIMPLE_PATTERN =
 const COMPLEX_PATTERN =
   /(implement|refactor|debug|design|architect|migrate|write (a|an) (full|complete|detailed)|multi[- ]step|plan|test suite|security review|performance|optimize|deploy|analyze repository|codebase)/i;
 
+const OPEN_SOURCE_MODEL_IDS = new Set([
+  'qwen-2-5-72b',
+  'llama-3-3-70b',
+  'mistral-large-2',
+  'deepseek-flash',
+  'deepseek-v4-pro',
+]);
+
+const ROUTE_RULES = [
+  {
+    test: /implement|refactor|debug|codebase|repository|test suite|pull request|unit test|integration test/i,
+    task: 'code',
+    agent: 'code-agent',
+    modelId: 'claude-sonnet-5-5',
+    alternateId: 'gpt-6-1-sol',
+    openSourceId: 'qwen-2-5-72b',
+    reason: 'Long-context code changes need careful tool use and diff reasoning.',
+  },
+  {
+    test: /research|investigate|audit|compare sources|literature|citations|web search|analyze documents/i,
+    task: 'research',
+    agent: 'research-agent',
+    modelId: 'gemini-4-neon',
+    alternateId: 'claude-opus-5-5',
+    openSourceId: 'deepseek-flash',
+    reason: 'Research prompts benefit from a very large context window and source comparison.',
+  },
+  {
+    test: /calculate|math|proof|equation|solve|statistics|reasoning puzzle/i,
+    task: 'reasoning',
+    agent: 'reasoning-agent',
+    modelId: 'gemini-4-neon',
+    alternateId: 'gpt-6-astra',
+    openSourceId: 'deepseek-v4-pro',
+    reason: 'Structured reasoning and math are a better fit for a high-reasoning model.',
+  },
+  {
+    test: /brainstorm|creative|story|poem|blog post|marketing copy|tagline|script|narrative/i,
+    task: 'creative',
+    agent: 'writing-agent',
+    modelId: 'claude-sonnet-5-5',
+    alternateId: 'gpt-6-1-sol',
+    openSourceId: 'mistral-large-2',
+    reason: 'Creative work benefits from strong long-form writing and instruction adherence.',
+  },
+  {
+    test: SIMPLE_PATTERN,
+    task: 'simple',
+    agent: 'local-agent',
+    modelId: 'qwen-2-5-72b',
+    alternateId: 'gemini-3-8-flash',
+    openSourceId: 'qwen-2-5-72b',
+    reason: 'This is a narrow task and does not need a premium frontier model.',
+  },
+];
+
 function die(message) {
   process.stderr.write(`agent-saver: ${message}\n`);
   process.exit(1);
@@ -751,6 +807,123 @@ function commandPolicy(args) {
   process.stdout.write(`${JSON.stringify({ ok: true, command: 'policy', local: true, stateDir: dir, policy }, null, 2)}\n`);
 }
 
+function routePrompt(prompt, contextTokens, tools) {
+  const sample = String(prompt || '').slice(0, 8000);
+  if (contextTokens > 20000 || sample.length > 12000) {
+    return {
+      task: 'long-context',
+      agent: 'research-agent',
+      modelId: 'gemini-4-neon',
+      alternateId: 'claude-opus-5-5',
+      openSourceId: 'deepseek-flash',
+      reason: 'The prompt and context exceed normal working memory; a very large context window avoids chunking.',
+    };
+  }
+  if (tools.length >= 3) {
+    return {
+      task: 'tool-heavy',
+      agent: 'code-agent',
+      modelId: 'gpt-6-1-sol',
+      alternateId: 'claude-sonnet-5-5',
+      openSourceId: 'qwen-2-5-72b',
+      reason: 'Multiple planned tool calls need an agent that is reliable at sequencing and verification.',
+    };
+  }
+  const rule = ROUTE_RULES.find((candidate) => candidate.test.test(sample));
+  return rule
+    ? { task: rule.task, agent: rule.agent, modelId: rule.modelId, alternateId: rule.alternateId, openSourceId: rule.openSourceId, reason: rule.reason }
+    : {
+        task: 'mixed',
+        agent: 'general-agent',
+        modelId: 'gpt-6-1-sol',
+        alternateId: 'gemini-4-neon',
+        openSourceId: 'qwen-2-5-72b',
+        reason: 'A balanced general model is the safest default for a mixed or unclear request.',
+      };
+}
+
+function recommendation(modelId, kind, reason, inputTokens, outputTokens, flags) {
+  const model = findModel(modelId, flags);
+  return {
+    kind,
+    modelId: model.id,
+    name: model.name,
+    provider: model.provider,
+    openSource: OPEN_SOURCE_MODEL_IDS.has(model.id) || ['Meta', 'Alibaba', 'Mistral', 'DeepSeek'].includes(model.provider),
+    fitsContext: Number(model.contextWindow || 0) >= inputTokens,
+    estimatedCostUsd: model.fallback ? null : priceTokens(model, inputTokens, outputTokens, 0, flags),
+    reason,
+  };
+}
+
+function printRouteSummary(result) {
+  const primary = result.recommendations[0];
+  const openSource = result.recommendations.find((item) => item.kind === 'open-source');
+  const lines = [
+    'Prompt Router — local preflight',
+    `Task: ${result.task} · Best agent: ${result.bestAgent}`,
+    `Tokens: ~${result.estimate.inputTokens.toLocaleString()} input + ~${result.estimate.outputTokens.toLocaleString()} output = ~${result.estimate.totalTokens.toLocaleString()} total`,
+    `Current model ${result.current.modelId}: ~${usd(result.estimate.currentCostUsd)}`,
+    `Recommended: ${primary.name} (${primary.modelId}) · ~${primary.estimatedCostUsd === null ? 'unknown' : usd(primary.estimatedCostUsd)}`,
+    openSource
+      ? `Open-weight option: ${openSource.name} (${openSource.modelId}) · ~${openSource.estimatedCostUsd === null ? 'unknown' : usd(openSource.estimatedCostUsd)}`
+      : 'Open-weight option: none in the local table for this context size.',
+    `Why: ${primary.reason}`,
+    'No prompt text was sent or written. Run gate next to get the optimized payload.',
+  ];
+  process.stdout.write(`${lines.join('\n')}\n`);
+}
+
+function commandRoute(args) {
+  const { flags, list } = args;
+  const prompt = readTextFlag(flags, 'prompt', 'prompt-file');
+  if (!prompt) die('route needs --prompt, --prompt-file, or --stdin with piped text');
+  const context = readTextFlag(flags, 'context', 'context-file');
+  const tools = unique(list.tool.map((tool) => String(tool).trim().toLowerCase()));
+  const inputTokens = estimateTokens(prompt) + estimateTokens(String(flags.system || '')) + estimateTokens(context);
+  const outputTokens = clamp(
+    Math.round(number(pick(flags, 'output-tokens', 'outputTokens'), 1024, 'output-tokens')),
+    128,
+    32000
+  );
+  const currentId = String(pick(flags, 'model', 'model-id') || 'gpt-6-1-sol');
+  const current = findModel(currentId, flags);
+  const routed = routePrompt(prompt, estimateTokens(context), tools);
+  const recommendations = [
+    recommendation(routed.modelId, 'best', routed.reason, inputTokens, outputTokens, flags),
+    recommendation(routed.alternateId, 'alternate', 'A strong second choice if the first model is unavailable.', inputTokens, outputTokens, flags),
+    recommendation(routed.openSourceId, 'open-source', 'Open-weight model that can run locally or via an open inference provider.', inputTokens, outputTokens, flags),
+  ];
+  const result = {
+    ok: true,
+    command: 'route',
+    local: true,
+    task: routed.task,
+    bestAgent: routed.agent,
+    current: { modelId: current.id, name: current.name, provider: current.provider },
+    estimate: {
+      inputTokens,
+      outputTokens,
+      totalTokens: inputTokens + outputTokens,
+      currentCostUsd: current.fallback ? null : priceTokens(current, inputTokens, outputTokens, 0, flags),
+      savingsVsCurrentUsd: null,
+    },
+    recommendations,
+    next: 'Run gate on the chosen model to trim context and produce the forward payload.',
+    privacy: {
+      rawPromptWrittenToDisk: false,
+      networkCalls: 0,
+      promptSummary: redact(prompt, 120),
+    },
+  };
+  const bestCost = recommendations[0].estimatedCostUsd;
+  if (result.estimate.currentCostUsd !== null && bestCost !== null) {
+    result.estimate.savingsVsCurrentUsd = round6(Math.max(0, result.estimate.currentCostUsd - bestCost));
+  }
+  if (flags.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  else printRouteSummary(result);
+}
+
 function printHelp() {
   process.stdout.write(`Agent Battery Saver — local OpenCode skill CLI
 
@@ -758,11 +931,17 @@ Usage:
   agent-saver.mjs <command> [options]
 
 Commands:
+  route    Preflight a prompt: estimate tokens and recommend an agent/model locally.
   gate     Gate a prompt before a model call and return a forward payload.
   finish   Record the real outcome of a gated run.
   report   Print local savings, spend, waste, and contribution scores.
   policy   Show or update local mode and caps.
   help     Show this help.
+
+Route:
+  --prompt <text> | --prompt-file <path> | --stdin
+  --context <text> | --context-file <path> --system <text>
+  --model <id> --output-tokens <n> --tool <name> --json
 
 Gate:
   --prompt <text> | --prompt-file <path> | --stdin
@@ -799,6 +978,9 @@ function main() {
     return;
   }
   switch (command) {
+    case 'route':
+      commandRoute(args);
+      return;
     case 'gate':
       commandGate(args);
       return;
