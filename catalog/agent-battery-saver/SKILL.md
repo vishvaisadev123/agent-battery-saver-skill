@@ -1,0 +1,83 @@
+---
+name: Agent Battery Saver (local)
+description: Gate an agent task locally before a model call, trim waste, return a forward payload, record the verified outcome, and print a savings report. Use before expensive, repeated, long-context, or tool-heavy agent work.
+---
+
+# Agent Battery Saver (local)
+
+Use this skill to spend fewer tokens and fewer tool calls on agent work. Everything runs on the user's machine. Do **not** call TokenCalc AI APIs, do not upload prompts or context, and do not send provider credentials to any service other than the provider the user already chose.
+
+## Hard rules
+
+- The CLI is `scripts/agent-saver.mjs` in this skill's base directory. Resolve it relative to that directory; never assume a global install.
+- Keep all state in `.agent-saver/` in the user's project root, or in `$AGENT_SAVER_DIR` if set.
+- Never write raw prompt text, retrieved context, provider responses, full conversation history, or credentials to `.agent-saver/`. The CLI stores only hashes, redacted summaries, token counts, costs, routing, tool names, and outcome evidence.
+- The `gate` command returns an optimized prompt in its JSON output so the caller can use it for the real provider call. That prompt is not written to disk.
+- If the gate says `block`, do not call the model unless the user explicitly approves with an override.
+- If the gate says `cache_hit`, tell the user a verified local run already exists and reuse their own saved result instead of paying for another model call.
+- TokenCalc AI does not proxy the provider. The caller sends the `forward` payload to whatever agent, model, or API the caller already uses.
+
+## Workflow
+
+1. **Gate first.** Before any non-trivial model call, run:
+
+   ```bash
+   node <skill-dir>/scripts/agent-saver.mjs gate \
+     --agent "code-agent" \
+     --task "ticket-1842" \
+     --model "gpt-6-astra" \
+     --mode balanced \
+     --prompt-file ./prompt.txt \
+     --context-file ./context.txt \
+     --tool read_file --tool edit_file \
+     --json
+   ```
+
+   Use `--mode off` to observe only, `balanced` for normal savings, or `max` for aggressive caps and stop rules. Use `--approve` only when the user explicitly accepts a blocked estimate.
+
+2. **Send the `forward` payload yourself.** Use `forward.model`, `forward.prompt`, `forward.context`, `forward.system`, `forward.maxOutputTokens`, and `forward.stopRules` in the user's own agent stack. Never send raw data to TokenCalc AI.
+
+3. **Finish with evidence.** After the agent call, record what actually happened:
+
+   ```bash
+   node <skill-dir>/scripts/agent-saver.mjs finish \
+     --run "<runId from gate>" \
+     --outcome completed \
+     --verified \
+     --summary "Fixed the retry bug and added a regression test" \
+     --input-tokens 4200 \
+     --output-tokens 700 \
+     --tools read_file,edit_file,run_tests \
+     --files 2 --tests 4 --commits 1 --retries 0 \
+     --json
+   ```
+
+4. **Report.** Show the user a concise local report:
+
+   ```bash
+   node <skill-dir>/scripts/agent-saver.mjs report --json
+   ```
+
+   Mention estimated savings, actual spend, waste incidents, and the contribution score. Keep it short unless the user asks for the full breakdown.
+
+## Commands
+
+- `gate` — estimate cost, remove duplicate/oversized context, cap output, optionally route simple work to a cheaper model, detect likely waste, and return a `forward` payload.
+- `finish` — record actual tokens, outcome, verification, tool use, files changed, tests, commits, retries, wasted tokens, and contribution score.
+- `report` — summarize local runs, savings, spend, waste, and scores.
+- `policy` — inspect or set the local mode, caps, and routing preferences.
+- `help` — print CLI usage.
+
+## Modes
+
+- `off`: observe and record only. No trimming, no routing, and loose stop rules.
+- `balanced`: default. Trim duplicate/oversized context, cap output, route simple work, and stop after 2 repeated tool calls.
+- `max`: tight caps, cheapest viable routing, and stop after 8 steps or 2 repeated tool calls.
+
+## Privacy
+
+The CLI makes no network requests. It writes only to the local state directory. Raw prompts, context, provider responses, and credentials stay in the user's own app and are never stored by the skill. The workspace key from the old hosted gateway is not needed.
+
+## When not to use
+
+Do not gate trivial one-line questions, pure chat, or tasks where the user explicitly wants the most expensive model and no optimization. Do not use this skill to bypass a provider's own safety or rate limits.
